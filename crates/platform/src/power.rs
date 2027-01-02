@@ -246,6 +246,19 @@ fn external(id: isize, set: Option<f32>) -> Option<f32> {
                         out = set;
                     }
                 }
+            } else {
+                // Some HDMI monitors (Acer among them) refuse the brightness calls but answer
+                // the raw DDC/CI luminance code 0x10.
+                let (mut cur, mut max) = (0u32, 0u32);
+                if GetVCPFeatureAndVCPFeatureReply(h, 0x10, None, &mut cur, Some(&mut max)) != 0 && max > 0 {
+                    out = Some((cur.min(max)) as f32 / max as f32);
+                    RANGES.with_borrow_mut(|r| r.insert(id, (0, max)));
+                    if let Some(x) = set {
+                        if SetVCPFeature(h, 0x10, (max as f32 * x).round() as u32) != 0 {
+                            out = set;
+                        }
+                    }
+                }
             }
         }
         let _ = DestroyPhysicalMonitors(&v);
@@ -408,7 +421,14 @@ fn hdr(m: isize, set: Option<f32>) -> Option<f32> {
 
 /// The laptop panel is asked as such first; everything else only by way of its own cable, never by way of the panel.
 fn level(m: isize, own: Option<isize>, set: Option<f32>) -> Option<f32> {
-    (own == Some(m)).then(|| panel(set)).flatten().or_else(|| hdr(m, set)).or_else(|| external(m, set))
+    // A lone external screen is taken for the laptop panel since 0.7.2, and the panel/HDR
+    // paths then swallow the change before DDC/CI ever sees it. On a screen that is not
+    // showing HDR, ask the cable first; the panel remains the fallback.
+    if hdr_targets(m).is_empty() {
+        external(m, set).or_else(|| (own == Some(m)).then(|| panel(set)).flatten())
+    } else {
+        (own == Some(m)).then(|| panel(set)).flatten().or_else(|| hdr(m, set)).or_else(|| external(m, set))
+    }
 }
 
 pub fn brightness(post: Post<Vec<Screen>>) -> Sender<Cmd> {
