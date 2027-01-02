@@ -206,7 +206,8 @@ export const storage = {
 
 /** What the user has chosen, by the keys in extension.toml. A secret is only told as `true` or `false`. */
 export const settings = {};
-export const theme = { dark: true };
+/** `upright`: the bar is at the left or the right, so an island there has little width. */
+export const theme = { dark: true, upright: false };
 /** `cpu`, `memory` (0 to 1), `down` and `up` (bytes in a second). */
 export const system = {};
 /** `title`, `artist`, `playing`, `position` and `length` in seconds. */
@@ -275,10 +276,11 @@ let asked = 0;
 let found = { rev: 0, all: [] };
 const results = (query, hits) => {
   const all = [];
-  const list = hits.slice(0, 20).map(({ onClick, title, sub, icon, mark, copy, open }) => ({
+  const list = hits.slice(0, 20).map(({ onClick, title, sub, icon, mark, action, copy, open }) => ({
     title: String(title ?? ""),
     sub: String(sub ?? ""),
     mark: String(mark ?? ""),
+    action: String(action ?? ""),
     icon,
     copy,
     open,

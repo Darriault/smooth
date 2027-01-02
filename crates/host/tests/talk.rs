@@ -170,3 +170,43 @@ fn a_view_in_place_of_another_says_what_it_is_made_from() {
     h.tell(json!({"say": "data", "topic": "switcher", "number": 8, "value": {"windows": [{"title": "one"}]}}));
     assert_eq!(h.hear()["after"], 8);
 }
+/// Each of them draws everything it has without a mistake, also before there are any data.
+#[test]
+fn the_ones_that_come_with_smooth_run() {
+    let all = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../extensions");
+    let mut n = 0;
+    for d in std::fs::read_dir(all).unwrap().flatten().filter(|d| d.path().join("main.js").exists()) {
+        let files: serde_json::Map<String, Value> = std::fs::read_dir(d.path())
+            .unwrap()
+            .flatten()
+            .map(|f| (f.file_name().into_string().unwrap(), f.path()))
+            .filter(|f| f.0.ends_with(".js"))
+            .map(|(name, p)| (name, std::fs::read_to_string(p).unwrap().into()))
+            .collect();
+        let main = files["main.js"].as_str().unwrap();
+        // Its views, by the calls that make them.
+        let views: Vec<String> = [("\nisland(\"", "island:"), ("\npanel(\"", "panel:"), ("\nreplace(\"", "view:")]
+            .iter()
+            .flat_map(|(call, kind)| main.split(call).skip(1).map(move |r| format!("{kind}{}", r.split('"').next().unwrap())))
+            .collect();
+        let found = main.contains("\nsearch(");
+        let settings = json!({"repository": "a/b", "token": false, "every": "Every 2 minutes", "name": true, "numbers": true, "shown": ""});
+        let mut h = Host::with(files.into(), settings);
+        h.tell(json!({"say": "data", "topic": "switcher", "number": 1, "value": {"room": [1700, 900], "windows": [], "selected": 0, "query": ""}}));
+        h.tell(json!({"say": "see", "views": views}));
+        h.tell(json!({"say": "query", "query": 1, "text": "heart"}));
+        let mut left = views;
+        let mut hits = !found;
+        while !left.is_empty() || !hits {
+            let v = h.hear();
+            assert_ne!(v["say"], "failed", "{:?}: {v}", d.path());
+            left.retain(|w| v["view"] != w.as_str());
+            hits |= v["hits"].as_array().is_some_and(|a| a.len() == 8 && a[0]["mark"] != "");
+            if v["say"] == "ask" {
+                h.tell(json!({"say": "answer", "id": v["id"], "ok": false, "value": "not now"}));
+            }
+        }
+        n += 1;
+    }
+    assert!(n >= 5);
+}
