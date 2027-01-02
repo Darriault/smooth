@@ -1,7 +1,5 @@
 # Writing an extension
 
-> This is being built on the branch `extensions` and is in no released version yet. The format may still change.
-
 An extension is a folder with two files: `extension.toml` says what it is and what it asks for, and `main.js` does the work. It can
 
 - add **islands** to the bar, each with a **panel** that opens below it,
