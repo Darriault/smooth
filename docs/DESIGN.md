@@ -633,6 +633,19 @@ In `%LOCALAPPDATA%\Smooth` (or the folder in `SMOOTH_HOME`):
 
 Every file is written next to the old one and then swapped in, so a power cut leaves either the old or the new version.
 
+## Extensions
+
+How one is written is in [EXTENSIONS.md](EXTENSIONS.md). What holds on the side of Smooth:
+
+- A script never draws. It says what there is as a tree of pieces (`core::ext::node`), `core::ext::page` finds the places and `views::ext` paints them with the same functions as everything else. So a theme, a scale or a language from right to left needs nothing from an author, and a bad view can look odd but cannot be slow or cover something.
+- Every extension has a process of its own, `smooth-host`, with QuickJS in it. It is an AppContainer without a single capability, in a job with a limit for memory and no child processes (`platform::jail`). Both walls have to fall before a script sees a file. `crates/host/tests/walls.rs` starts a program in there that tries to get out.
+- The process can only write lines to Smooth. Each is parsed into `ext::Said`, and `App::wants` compares what it asks for with what the user has allowed. The check is never in the script or the host, because those are on the other side.
+- Requests are made by Smooth, only over https and only to the places that were agreed to, also after a redirect. A secret is filled into the header there, and only for the places it was meant for.
+- A view in the place of one of Smooth has to be ready when it opens. Otherwise, and after every mistake, the one of Smooth opens, so Alt+Tab cannot break.
+- Three ends within ten minutes and it stays away. When Smooth itself has crashed twice in a row, all of them do.
+- An island of an extension that is not there is kept in the configuration and shows nothing, so it is back in its place after a repair.
+- `later("…")` marks words that are not final. They become `tr` before they are released.
+
 ## Trying things
 
 - `smooth --try` starts beside the taskbar and takes no keys.
