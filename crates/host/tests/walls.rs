@@ -1,4 +1,4 @@
-//! The process inside of its walls. The probe is an example, which `--test walls` alone does not build again.
+//! The process inside of its walls. What tries to get out is an example, which `--test walls` alone does not build again.
 use smooth_platform::jail::{self, Heard, Jail};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -24,7 +24,7 @@ fn wait(rx: &Receiver<Heard>) -> Heard {
 
 #[test]
 fn nothing_gets_through() {
-    let exe = host().parent().unwrap().join("examples").join("probe.exe");
+    let exe = host().parent().unwrap().join("examples").join("escape.exe");
     let dir = std::env::temp_dir().join("smooth-walls");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("secret.txt"), "x").unwrap();
