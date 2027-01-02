@@ -53,6 +53,8 @@ pub enum Msg {
     ExtensionWritten(Name),
     /// The folder of one that is to be added.
     ExtensionFolder(PathBuf),
+    /// From the list of extensions.
+    Shop(crate::shop::Got),
     Track(Option<os::media::Track>),
     Players(Vec<os::media::Player>),
     /// Recordings of the song with that key; `None` if nobody answered.

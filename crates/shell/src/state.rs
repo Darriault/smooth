@@ -433,6 +433,9 @@ pub enum Act {
     Extension(Name, Do),
     /// Choose the folder of an extension.
     AddExtension,
+    /// One from the list.
+    AddListed(String),
+    LookAtList,
     /// Let the extension in that is being shown.
     Consent,
     ColorPicker,

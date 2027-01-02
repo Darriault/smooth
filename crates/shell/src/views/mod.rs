@@ -139,7 +139,7 @@ fn own_topics(w: &What) -> u32 {
         What::Note => NOTES | ICONS,
         What::Settings(Page::Extensions) => VIEW | EDIT | ICONS | UPDATE | PLAYERS | EXT,
         What::Settings(_) | What::Welcome(_) => VIEW | EDIT | ICONS | UPDATE | PLAYERS,
-        What::Consent => VIEW,
+        What::Consent => VIEW | ICONS,
     }
 }
 

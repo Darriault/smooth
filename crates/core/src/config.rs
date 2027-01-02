@@ -434,6 +434,8 @@ pub struct General {
     pub welcomed: bool,
     /// Ask GitHub for new versions.
     pub updates: bool,
+    /// Extensions get theirs by themselves, as long as somebody has read them and they want nothing new.
+    pub extension_updates: bool,
 }
 
 /// Alt+Tab, unless it is left to Windows.
@@ -1113,6 +1115,7 @@ impl Default for General {
             second_calendar: Calendar::Off,
             welcomed: false,
             updates: true,
+            extension_updates: true,
         }
     }
 }

@@ -15,6 +15,7 @@ mod overlay;
 mod pick;
 mod render;
 mod search;
+mod shop;
 mod start;
 mod state;
 mod surface;
@@ -78,6 +79,12 @@ fn main() {
         }
         "--install" => end(install::install()),
         "--uninstall" => end(install::uninstall()),
+        // From a link in a browser, so it can be anything.
+        "--link" => {
+            if smooth_core::ext::index::link(arg(1)).is_some() && smooth_core::store::write_atomic(&app::file("link.txt"), arg(1).as_bytes()).is_ok() && win::call(win::Call::Link).is_none() {
+                run(false);
+            }
+        }
         "--claude-statusline" => install::claude_line(),
         "--version" => println!("{} {}", smooth_core::APP, env!("CARGO_PKG_VERSION")),
         "--help" | "-h" | "/?" => println!("{HELP}"),
@@ -106,6 +113,7 @@ fn run(trial: bool) {
         how.crashes = guard::start();
         if !how.hands_off {
             install::mend_autostart();
+            install::take_links();
         }
     }
     let before = std::panic::take_hook();

@@ -174,7 +174,8 @@ fn of_extension(st: &mut State, view: Option<&str>, typed: Option<&str>) -> Opti
             What::Start
         }
         "consent" | "sure" => {
-            st.exts.offer = Some(crate::ext::Offer { manifest: m, dir: e.dir.clone(), sure: view == Some("sure"), more: false });
+            st.exts.offer =
+                Some(crate::ext::Offer { manifest: m, dir: e.dir.clone(), sure: view == Some("sure"), more: false, verified: (view != Some("sure") && typed == Some("verified")).then_some(true) });
             What::Consent
         }
         "settings" => {

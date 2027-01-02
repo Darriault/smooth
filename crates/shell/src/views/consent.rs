@@ -23,6 +23,8 @@ enum Line {
     Right(char, String, bool),
     /// On a ground of its own.
     Warning(String),
+    /// Somebody has read it.
+    Read(String),
 }
 
 fn lines(o: &Offer) -> Vec<Line> {
@@ -45,6 +47,10 @@ fn lines(o: &Offer) -> Vec<Line> {
         v.push(Line::Head(if o.more { later("It will be able to do this from now on") } else { later("It will be able to") }));
         v.extend(all.into_iter().map(|(g, t, bad)| Line::Right(g, t, bad)));
     }
+    if o.verified == Some(true) {
+        v.push(Line::Read(later("Verified: we have read the code of this version. That is no promise that it has no mistakes.").into()));
+        return v;
+    }
     v.push(Line::Warning(later("This extension has not been checked. It cannot open your files or start programs, but it may not work as it should, or do something you do not want.").into()));
     v
 }
@@ -57,7 +63,7 @@ fn places(sh: &Shared, o: &Offer, w: f32) -> (Vec<(Line, Rect)>, f32) {
             Line::Text(t) => (10.0, tall(t, 13.0, 400, w)),
             Line::Head(_) => (16.0, 18.0),
             Line::Right(_, t, _) => (if after_text { 12.0 } else { 4.0 }, tall(t, 13.0, 400, w - 52.0) + 16.0),
-            Line::Warning(t) => (14.0, tall(t, 12.5, 400, w - 54.0) + 22.0),
+            Line::Warning(t) | Line::Read(t) => (14.0, tall(t, 12.5, 400, w - 54.0) + 22.0),
         };
         after_text = matches!(l, Line::Text(_));
         y += if i > 0 { gap } else { 0.0 };
@@ -138,10 +144,11 @@ pub fn body(ui: &mut Ui) {
                 ui.p.icon(glyph, rect(at.x + 12.0, at.y, 18.0, at.h), 15.0, if bad { c.warn } else { c.accent });
                 ui.para(&t, rect(at.x + 42.0, at.y + 8.0, at.w - 52.0, at.h - 16.0), 13.0, c.text);
             }
-            Line::Warning(t) => {
-                ui.plate(at, 12.0, c.warn.alpha(0.13));
-                ui.p.icon(g::WARN, rect(at.x + 12.0, at.y + 11.0, 18.0, 18.0), 15.0, c.warn);
-                ui.para(&t, rect(at.x + 42.0, at.y + 11.0, at.w - 54.0, at.h - 22.0), 12.5, c.text);
+            Line::Warning(ref t) | Line::Read(ref t) => {
+                let (glyph, color) = if matches!(l, Line::Read(_)) { (g::CHECK, c.good) } else { (g::WARN, c.warn) };
+                ui.plate(at, 12.0, color.alpha(0.13));
+                ui.p.icon(glyph, rect(at.x + 12.0, at.y + 11.0, 18.0, 18.0), 15.0, color);
+                ui.para(t, rect(at.x + 42.0, at.y + 11.0, at.w - 54.0, at.h - 22.0), 12.5, c.text);
             }
         }
     }

@@ -17,6 +17,8 @@ pub struct Record {
     pub on: bool,
     /// The folder of its author, who is working on it. Otherwise it is among the installed ones.
     pub folder: Option<String>,
+    /// Somebody had read the code of this version when it came in.
+    pub verified: bool,
     /// What the user has agreed to. A later version that wants more has to ask again.
     pub allowed: Wants,
     /// Only what differs from what its author suggests.

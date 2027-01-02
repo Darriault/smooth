@@ -400,15 +400,19 @@ fn picture(dir: &Path, src: &str, kind: &str) -> Option<String> {
 }
 /// By what people know it again: its icon, or else the first letter of its name on a colour that it always has.
 pub fn sign(ui: &Ui, dir: &Path, m: &Manifest, r: Rect) {
+    face(ui, m.icon.as_deref().filter(|f| manifest::is_picture(f)).map(|f| dir.join(f.replace('/', "\\"))).as_deref(), &m.id, &m.name, r);
+}
+/// The same for one that is only in the list, whose picture may not be here yet.
+pub fn face(ui: &Ui, icon: Option<&Path>, id: &str, name: &str, r: Rect) {
     let round = r.h * 0.24;
-    if let Some(Some(b)) = m.icon.as_deref().and_then(|f| picture(dir, f, PICTURE)).map(|k| ui.st.icon(&k)) {
+    if let Some(Some(b)) = icon.map(|f| ui.st.icon(&format!("{PICTURE}{}", f.display()))) {
         return ui.p.image(&b, r, round, 1.0);
     }
     const COLOURS: [u32; 8] = [0x4f7cff, 0x8b5cf6, 0xd9469c, 0xe0533d, 0xc97a10, 0x2f9e5b, 0x128c9c, 0x64748b];
-    let sum = m.id.bytes().fold(0usize, |s, b| s.wrapping_mul(31).wrapping_add(b as usize));
+    let sum = id.bytes().fold(0usize, |s, b| s.wrapping_mul(31).wrapping_add(b as usize));
     let c = rgb(COLOURS[sum % COLOURS.len()]);
     ui.p.fill_gradient(r, round, &[(0.0, c.mix(Color::WHITE, 0.16)), (1.0, c)], false);
-    let first = m.name.chars().next().unwrap_or('?').to_uppercase().collect::<String>();
+    let first = name.chars().next().unwrap_or('?').to_uppercase().collect::<String>();
     ui.center(&first, r, r.h * 0.5, 600, Color::WHITE);
 }
 /// The wide picture, if it has one and that is there by now. What is too much above and below is left out.

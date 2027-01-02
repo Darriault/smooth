@@ -1,5 +1,6 @@
 //! Extensions: what one may say about itself, ask for and show. An extension describes, and Smooth draws. Its code runs in a
 //! process of its own (`crates/host`) and only ever sends lines of JSON, which are read and bounded here.
+pub mod index;
 pub mod manifest;
 pub mod node;
 pub mod page;

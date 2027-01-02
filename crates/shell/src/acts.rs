@@ -778,6 +778,8 @@ impl App {
             }
             Act::Tap(t) => self.tap(t),
             Act::Extension(n, what) => self.with_extension(n, what),
+            Act::AddListed(id) => self.add_listed(&id),
+            Act::LookAtList => self.look_at_list(),
             Act::AddExtension => {
                 self.close(false);
                 jobs::choose_extension(&self.link);

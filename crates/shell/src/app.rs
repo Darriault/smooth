@@ -187,6 +187,7 @@ pub enum Tick {
     Answer,
     /// An extension is to be started again.
     Extensions,
+    Catalogue,
     /// The time for an extension to draw the switcher is over.
     Late,
     /// The time for extensions to find something is over.
@@ -333,7 +334,7 @@ pub struct App {
     next_track: Option<media::Track>,
     pub unsaved: Unsaved,
     pub ext: Keeper,
-    writer: store::Writer,
+    pub writer: store::Writer,
     lister: wins::Lister,
     icon_retries: smooth_core::icons::Retries,
     walls: HashMap<isize, Rc<Bitmap>>,
@@ -686,6 +687,7 @@ impl App {
         for t in [Tick::Minute, Tick::Weather, Tick::Calendars, Tick::Github, Tick::Limits, Tick::Agents, Tick::Look] {
             a.at(t, now);
         }
+        a.open_shop();
         a.start_extensions();
         a.look_at_keyboard();
         a.look_for_drives();
@@ -1255,6 +1257,7 @@ impl App {
             Tick::Clean if self.st.update.busy() => {}
             Tick::Clean => crate::update::clean(),
             Tick::Extensions => self.due_extensions(),
+            Tick::Catalogue => self.due_list(),
             Tick::Late => self.late(),
             Tick::Hits => self.forget_hits(),
             Tick::Save => self.save(),
@@ -1473,6 +1476,7 @@ impl App {
                 self.save_now();
             }
             Ev::Call(Call::Quit) => self.quit(),
+            Ev::Call(Call::Link) => self.linked(),
             Ev::Call(Call::Show) => self.open(What::Settings(Page::General), None, None),
             Ev::Drop(h, load, at, files, pictures, text) => self.dropped(h, load, at, files, pictures, text),
             Ev::Drag(h, load, at) => self.dragged(h, load, at),
@@ -1753,6 +1757,7 @@ impl App {
             Msg::Extension(n, turn, e) => self.heard(n, turn, e),
             Msg::ExtensionWritten(n) => self.extension_written(n),
             Msg::ExtensionFolder(dir) => self.offer_extension(dir),
+            Msg::Shop(g) => self.got(g),
             Msg::Players(players) => {
                 st.players = players;
                 self.dirty |= topic::PLAYERS;
@@ -2911,6 +2916,9 @@ impl App {
         if what != What::Start {
             self.st.start_folder = None;
         }
+        if what != What::Consent {
+            self.drop_offer();
+        }
         self.clear_tray_menu();
         self.close_menu();
         self.cancel(Tick::Unhover);
@@ -3091,6 +3099,9 @@ impl App {
                     self.st.drafts.insert(f, TextBox::new(t));
                 }
                 self.fill_settings();
+                if matches!(w, What::Settings(Page::Extensions)) {
+                    self.look_into_shop();
+                }
                 self.st.autostart = crate::install::autostart();
                 self.st.claude_ready = crate::install::claude_ready();
             }
@@ -3112,7 +3123,7 @@ impl App {
         match p.what {
             What::Switcher => self.clear_switch(),
             What::Start => self.theirs.closed(),
-            What::Consent => self.st.exts.offer = None,
+            What::Consent => self.drop_offer(),
             _ => {}
         }
         self.commit_field();

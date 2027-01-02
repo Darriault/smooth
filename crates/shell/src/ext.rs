@@ -7,6 +7,7 @@ use crate::views::topic;
 use serde_json::{json, Value};
 use smooth_core::config::{Island, Zone};
 use smooth_core::edit::TextBox;
+use smooth_core::ext::index::Listed;
 use smooth_core::ext::manifest::{self, Manifest, SettingKind, Theme, Wants};
 use smooth_core::ext::page::Page as Laid;
 use smooth_core::ext::said::{self, Level, Said, Tell, Want, WindowAct};
@@ -26,8 +27,6 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 
 pub const RECORDS: &str = "extensions.json";
-/// Beside the program itself.
-const HOST: &str = "smooth-host.exe";
 /// All scripts of one together.
 const SCRIPTS: usize = 2 << 20;
 /// How much an answer from the network can hold, how many questions can be open, and how many there can be in a minute.
@@ -153,6 +152,7 @@ pub enum Do {
     /// Show its settings, or hide them.
     Unfold,
     Folder,
+    Update,
     Restart,
     CopyLog,
     Remove,
@@ -167,6 +167,8 @@ pub struct Offer {
     pub sure: bool,
     /// It is there already and wants more than before.
     pub more: bool,
+    /// It comes from the list, and whether somebody has read it. Otherwise it is from the folder of its author.
+    pub verified: Option<bool>,
 }
 
 #[derive(Default)]
@@ -175,6 +177,7 @@ pub struct Exts {
     /// Those that could not be read, and why.
     pub broken: BTreeMap<String, (Record, String)>,
     pub offer: Option<Offer>,
+    pub shop: crate::shop::Shop,
     /// The one whose settings are shown.
     pub unfolded: Option<Name>,
     /// Whose view is open in the place of one of Smooth. Decided when it opens, so that it does not change under the pointer.
@@ -185,6 +188,15 @@ pub struct Exts {
 impl Exts {
     pub fn get(&self, n: Name) -> Option<&Ext> {
         self.all.iter().find(|e| e.name == n)
+    }
+    /// The newer version of one from the list, if there is one for it.
+    pub fn update_of(&self, n: Name) -> Option<&Listed> {
+        let e = self.get(n).filter(|e| e.record.folder.is_none())?;
+        self.shop.list.get(n.as_str()).filter(|l| l.updates(&e.manifest.version, e.record.verified))
+    }
+    /// Why it was switched off for everybody. What somebody writes themselves is their own business.
+    pub fn blocked(&self, e: &Ext) -> Option<&str> {
+        self.shop.list.blocked(e.name.as_str()).filter(|_| e.record.folder.is_none())
     }
     fn get_mut(&mut self, n: Name) -> Option<&mut Ext> {
         self.all.iter_mut().find(|e| e.name == n)
@@ -301,7 +313,7 @@ fn brief(why: &str) -> String {
         None => what.into(),
     }
 }
-fn installed(id: &str) -> PathBuf {
+pub fn installed(id: &str) -> PathBuf {
     file("extensions").join(id)
 }
 /// Read what an extension says about itself.
@@ -343,13 +355,13 @@ pub fn born(e: &Ext, name: &str, dark: bool, hear: impl Fn(Event) + Send + Sync 
             if !files.contains_key(&main) {
                 return Err(format!("there is no {main}"));
             }
-            let exe = std::env::current_exe().map_err(|e| e.to_string())?.with_file_name(HOST);
+            let exe = crate::shop::host()?;
             let h = hear.clone();
             let j = Jail::new(&exe, &name, move |x| match x {
                 jail::Heard::Line(l) => h(Event::Said(Said::parse(&l))),
                 jail::Heard::Ended(code) => h(Event::Ended(code)),
             });
-            let j = j.map_err(|e| format!("{HOST}: {}", e.message()))?;
+            let j = j.map_err(|e| format!("{}: {}", exe.display(), e.message()))?;
             let (locale, version) = (smooth_core::i18n::tag().to_string(), env!("CARGO_PKG_VERSION").to_string());
             j.say(Tell::Start { main, files, settings, storage, locale, version, dark }.line());
             Ok(j)
@@ -430,7 +442,7 @@ impl App {
         let e = &self.st.exts;
         e.all.iter().map(|e| (e.name.as_str(), &e.record)).chain(e.broken.iter().map(|(id, b)| (id.as_str(), &b.0))).collect()
     }
-    fn keep_records(&mut self) {
+    pub fn keep_records(&mut self) {
         self.unsaved.extensions = true;
         self.after(Tick::Save, 1500);
     }
@@ -476,7 +488,7 @@ impl App {
         born(e, n.as_str(), self.st.pal.dark, sends(link, n, turn));
         self.dirty |= topic::EXT;
     }
-    fn end(&mut self, n: Name) {
+    pub fn end(&mut self, n: Name) {
         self.ext.live.remove(&n);
         self.ext.again.retain(|a| a.0 != n);
         if let Some(e) = self.st.exts.get_mut(n) {
@@ -521,15 +533,14 @@ impl App {
         self.next_start();
     }
     /// Its files are different.
-    fn reload(&mut self, n: Name) {
+    pub fn reload(&mut self, n: Name) {
         let Some(e) = self.st.exts.get_mut(n) else { return };
         match read(&e.dir).and_then(|m| if m.id == n.as_str() { Ok(m) } else { Err("the id has changed, so it has to be added again".into()) }) {
             Ok(m) => e.manifest = m.into(),
             Err(why) => return self.troubled(n, &why),
         }
         let (on, themed) = (e.record.on, e.manifest.theme.is_some());
-        // Its pictures may be others too.
-        self.st.icons.borrow_mut().retain(|k, _| !k.starts_with(crate::views::ext::PICTURE) && !k.starts_with(crate::views::ext::BANNER));
+        self.forget_their_pictures();
         if on {
             self.start_anew(n);
         }
@@ -538,6 +549,11 @@ impl App {
             self.restyle();
         }
         self.dirty = topic::ALL;
+    }
+
+    /// Under the same names there may be others now.
+    fn forget_their_pictures(&mut self) {
+        self.st.icons.borrow_mut().retain(|k, _| !k.starts_with(crate::views::ext::PICTURE) && !k.starts_with(crate::views::ext::BANNER));
     }
 
     /// Something has come from a process, or for it.
@@ -555,6 +571,12 @@ impl App {
             Event::Born(Err(why)) => {
                 self.ext.live.remove(&n);
                 self.troubled(n, &why);
+                // There is no network yet, most likely. That is nothing to hold against the extension.
+                if crate::shop::no_host() {
+                    self.ext.starts.remove(&n);
+                    self.ext.again.push((n, Instant::now() + Duration::from_secs(60), false));
+                    self.next_start();
+                }
             }
             Event::Ended(code) => self.fell(n, &format!("its process has ended with {code:#x}")),
             Event::Said(Err(why)) => self.troubled(n, &why),
@@ -896,7 +918,7 @@ impl App {
         match read(&dir) {
             Ok(m) => {
                 let more = self.st.exts.all.iter().any(|e| e.manifest.id == m.id);
-                self.st.exts.offer = Some(Offer { manifest: m.into(), dir, sure: false, more });
+                self.st.exts.offer = Some(Offer { manifest: m.into(), dir, sure: false, more, verified: None });
                 self.open(What::Consent, None, None);
             }
             Err(e) => self.say(later("This extension cannot be added"), &e),
@@ -905,23 +927,32 @@ impl App {
     /// The user has said yes. For what says much about somebody, that takes two of them.
     pub fn consent(&mut self) {
         let Some(o) = &mut self.st.exts.offer else { return };
-        if !o.sure && o.manifest.wants.sensitive() {
+        if !o.sure && o.verified != Some(true) && o.manifest.wants.sensitive() {
             o.sure = true;
             self.dirty |= topic::VIEW;
             return;
         }
-        let Some(Offer { manifest, dir, .. }) = self.st.exts.offer.take() else { return };
+        let Some(Offer { manifest, mut dir, verified, .. }) = self.st.exts.offer.take() else { return };
         let n = Name::new(&manifest.id);
+        if let Some(v) = verified {
+            if let Err(why) = self.move_in(&manifest, &dir, v) {
+                self.close(true);
+                return self.say(later("This extension cannot be added"), &why);
+            }
+            dir = installed(&manifest.id);
+        }
         let mut record = self.st.exts.broken.remove(&manifest.id).map(|b| b.0).unwrap_or_default();
         self.end(n);
         if let Some(i) = self.st.exts.all.iter().position(|e| e.name == n) {
             record = self.st.exts.all.remove(i).record;
         }
-        (record.on, record.folder, record.allowed) = (true, Some(dir.to_string_lossy().into_owned()), manifest.wants.clone());
+        (record.on, record.folder, record.allowed) = (true, verified.is_none().then(|| dir.to_string_lossy().into_owned()), manifest.wants.clone());
+        record.verified = verified == Some(true);
         let e = Ext::new((*manifest).clone(), record, dir);
         self.st.exts.all.push(e);
         self.st.exts.all.sort_by_key(|e| e.manifest.name.to_lowercase());
         self.st.exts.unfolded = Some(n);
+        self.forget_their_pictures();
         self.switched_on(n);
         self.keep_records();
         self.open(What::Settings(Page::Extensions), None, None);
@@ -946,6 +977,7 @@ impl App {
         self.dirty = topic::ALL;
     }
     pub fn with_extension(&mut self, n: Name, what: Do) {
+        let out = self.st.exts.get(n).is_some_and(|e| self.st.exts.blocked(e).is_some());
         let Some(e) = self.st.exts.get_mut(n) else {
             // One that cannot be read can only go.
             if what == Do::Remove && self.st.exts.broken.remove(n.as_str()).is_some() {
@@ -956,6 +988,9 @@ impl App {
         };
         let themed = e.manifest.theme.is_some();
         self.dirty |= topic::VIEW | topic::EXT;
+        if what == Do::Switch && !e.record.on && out {
+            return;
+        }
         match what {
             Do::Switch => {
                 e.record.on ^= true;
@@ -970,6 +1005,7 @@ impl App {
                 self.keep_records();
             }
             Do::Unfold => self.st.exts.unfolded = Some(n).filter(|n| self.st.exts.unfolded != Some(*n)),
+            Do::Update => self.fetch_listed(n.as_str(), crate::shop::For::Update),
             Do::Folder => {
                 let p = e.dir.to_string_lossy().into_owned();
                 self.act(Act::Url(p), self.keyboard());
