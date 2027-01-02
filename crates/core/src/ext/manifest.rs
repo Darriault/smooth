@@ -2,7 +2,7 @@
 use super::url::Place;
 use super::{tame, API};
 use crate::color::{Color, Palette};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The name of the file every extension has.
@@ -83,7 +83,8 @@ pub struct Setting {
 }
 
 /// What an extension asks for. All of it is shown before it is installed, and checked again every time.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Wants {
     pub network: BTreeSet<Place>,
     /// Values below these keys of `HKEY_CURRENT_USER`.
@@ -94,11 +95,13 @@ pub struct Wants {
     pub system: bool,
     /// Which windows are open and what they are called.
     pub windows: bool,
+    /// Everything that is typed into the search. Without a prefix of its own it gets that.
+    pub typing: bool,
 }
 impl Wants {
     /// Things that say a lot about somebody.
     pub fn sensitive(&self) -> bool {
-        self.windows || !self.registry.is_empty()
+        self.windows || self.typing || !self.registry.is_empty()
     }
     /// It sees what is private and can send it away.
     pub fn could_leak(&self) -> bool {
@@ -111,6 +114,7 @@ impl Wants {
             && (!self.media || allowed.media)
             && (!self.system || allowed.system)
             && (!self.windows || allowed.windows)
+            && (!self.typing || allowed.typing)
     }
     /// Whether this value of the registry may be read.
     pub fn reads(&self, path: &str) -> bool {
@@ -299,6 +303,8 @@ impl Manifest {
         if let Some(s) = &r.search {
             wrong(s.prefix.chars().count() <= 20 && s.prefix.trim_start() == s.prefix, "the prefix of the search is too long or begins with a space".into())?;
         }
+        // What it would show there are the titles of all windows.
+        wrong(r.permissions.windows || !r.replaces.iter().any(|v| v.view == "switcher"), "the switcher shows the windows, so [permissions] needs windows = true".into())?;
         let places = |all: &[String]| all.iter().map(|p| Place::parse(p).ok_or(format!("\"{p}\" is not a place like \"api.example.com\""))).collect::<Result<Vec<_>, _>>();
         let mut keys = BTreeSet::new();
         let mut settings = vec![];
@@ -337,9 +343,9 @@ impl Manifest {
             main: r.main,
             islands: r.islands.into_iter().map(|i| Island { name: i.name.map_or_else(|| tame(r.name.trim(), 40), |n| tame(&n, 40)), id: i.id, panel: i.panel }).collect(),
             replaces: r.replaces.into_iter().map(|v| v.view).collect(),
+            wants: Wants { network, registry: w.registry.into_iter().collect(), media: w.media, system: w.system, windows: w.windows, typing: r.search.as_ref().is_some_and(|s| s.prefix.is_empty()) },
             search: r.search.map(|s| Search { prefix: s.prefix.to_lowercase() }),
             settings,
-            wants: Wants { network, registry: w.registry.into_iter().collect(), media: w.media, system: w.system, windows: w.windows },
             theme: r.theme,
             id: r.id,
         })
@@ -398,6 +404,7 @@ network = ["api.github.com"]
             ("main = \"main.js\"\nislands = 1\n", "`islands` is not known"),
             (&format!("{island}[[island]]\nid = \"a\"\n"), "twice"),
             (&format!("{island}[[replace]]\nview = \"settings\"\n"), "cannot be replaced"),
+            (&format!("{island}[[replace]]\nview = \"switcher\"\n"), "windows = true"),
             (&format!("{island}[permissions]\nkernel = true\n"), "kernel"),
             (&format!("{island}[permissions]\nnetwork = [\"*\"]\n"), "not a place"),
             (&format!("{island}[permissions]\nregistry = [\"Software\"]\n"), "not a key"),

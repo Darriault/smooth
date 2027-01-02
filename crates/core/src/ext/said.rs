@@ -55,6 +55,8 @@ pub struct Hit {
     pub icon: Option<super::node::Glyph>,
     /// Instead of an icon: an emoji or up to three letters.
     pub mark: String,
+    /// What Enter does, in a word: `Copy`, `Play`. Without it, it says so itself.
+    pub action: String,
     /// What happens when it is chosen.
     pub copy: Option<String>,
     pub open: Option<String>,
@@ -141,7 +143,13 @@ impl Said {
         Ok(match serde_json::from_str(line).map_err(|e| e.to_string())? {
             Raw::View { view, root, rev, after } => Said::View { tree: Tree::new(*root)?, view, rev, after },
             Raw::Hits { query, hits } => {
-                let tidy = |h: Hit| Hit { title: tame(&h.title, 200).replace('\n', " "), sub: tame(&h.sub, 200).replace('\n', " "), mark: tame(&h.mark, 8), ..h };
+                let tidy = |h: Hit| Hit {
+                    title: tame(&h.title, 200).replace('\n', " "),
+                    sub: tame(&h.sub, 200).replace('\n', " "),
+                    mark: tame(&h.mark, 8),
+                    action: tame(&h.action, 24).replace('\n', " "),
+                    ..h
+                };
                 Said::Hits { query, hits: hits.into_iter().take(20).map(tidy).filter(|h| !h.title.is_empty()).collect() }
             }
             Raw::Ask { id, want } => Said::Ask { id, want },

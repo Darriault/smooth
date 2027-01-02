@@ -1,6 +1,8 @@
 //! Addresses an extension may ask for. They are taken apart here and nowhere else: if two readers of an address disagreed about
 //! which host it names, one could be allowed and another one asked.
 
+use serde::{Deserialize, Serialize};
+
 /// An address in parts that have been checked.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Url {
@@ -9,6 +11,17 @@ pub struct Url {
     pub port: u16,
     /// From the slash on, without the `#fragment`.
     pub path: String,
+}
+
+impl std::fmt::Display for Url {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        let (kind, usual) = if self.secure { ("https", 443) } else { ("http", 80) };
+        write!(f, "{kind}://{}", self.host)?;
+        if self.port != usual {
+            write!(f, ":{}", self.port)?;
+        }
+        f.write_str(&self.path)
+    }
 }
 
 /// This computer, the only place that may be asked without encryption.
@@ -99,6 +112,17 @@ impl std::fmt::Display for Place {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(f, "{}{}", if self.below { "*." } else { "" }, self.host)?;
         self.port.map_or(Ok(()), |p| write!(f, ":{p}"))
+    }
+}
+
+impl Serialize for Place {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_str(self)
+    }
+}
+impl<'de> Deserialize<'de> for Place {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Place, D::Error> {
+        Place::parse(&String::deserialize(d)?).ok_or_else(|| serde::de::Error::custom("not a place"))
     }
 }
 

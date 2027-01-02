@@ -39,11 +39,12 @@ pub fn panel(t: &Tree, m: &dyn Measure, w: f32, most: f32, pad: f32) -> Page {
     l.finish(w, need.min(most))
 }
 
-/// A view that is as large as what is in it. On an upright bar its row stands.
+/// A view that is as large as what is in it. On an upright bar its row stands, and so do those in it that are too wide.
 pub fn island(t: &Tree, m: &dyn Measure, most: f32, across: f32, upright: bool) -> Page {
     let mut l = Lay::new(t, m);
-    l.turned = upright && t.nodes[0].kind == Kind::Row;
     if upright {
+        let wide = |i: usize| i == 0 || Lay::new(t, m).wide(i, f32::MAX) > across;
+        l.turned = (0..t.nodes.len()).filter(|i| t.nodes[*i].kind == Kind::Row && wide(*i)).collect();
         let h = l.tall(0, across).min(most);
         l.finish(across, h)
     } else {
@@ -60,8 +61,8 @@ struct Lay<'a> {
     m: &'a dyn Measure,
     /// Around everything, unless the first piece has its own.
     pad: f32,
-    /// The first piece is a row and stands.
-    turned: bool,
+    /// The rows that stand.
+    turned: Vec<usize>,
     /// The one that scrolls, and those it is in.
     scroll: Option<usize>,
     way: Vec<usize>,
@@ -72,7 +73,7 @@ struct Lay<'a> {
 }
 impl<'a> Lay<'a> {
     fn new(t: &'a Tree, m: &'a dyn Measure) -> Self {
-        Lay { t, m, pad: 0.0, turned: false, scroll: None, way: vec![], inside: false, widths: HashMap::new(), heights: HashMap::new(), out: Page::default() }
+        Lay { t, m, pad: 0.0, turned: vec![], scroll: None, way: vec![], inside: false, widths: HashMap::new(), heights: HashMap::new(), out: Page::default() }
     }
     fn finish(mut self, w: f32, h: f32) -> Page {
         (self.out.w, self.out.h) = (w, h);
@@ -97,7 +98,7 @@ impl<'a> Lay<'a> {
         self.t.kids[i].iter().map(|k| *k as usize)
     }
     fn kind(&self, i: usize) -> Kind {
-        if i == 0 && self.turned {
+        if self.turned.contains(&i) {
             return Kind::Column;
         }
         self.node(i).kind
@@ -261,7 +262,7 @@ impl<'a> Lay<'a> {
         let aligned = self.node(parent).align.is_some();
         let fills = match n.kind {
             Kind::Slider | Kind::Field | Kind::Segments | Kind::Divider | Kind::Progress | Kind::Chart | Kind::Empty | Kind::Grid | Kind::Scroll | Kind::ListRow => true,
-            Kind::Column | Kind::Row | Kind::Card | Kind::Text | Kind::Heading | Kind::Button | Kind::Toggle => !aligned,
+            Kind::Window | Kind::Column | Kind::Row | Kind::Card | Kind::Text | Kind::Heading | Kind::Button | Kind::Toggle => !aligned,
             _ => false,
         };
         if fills && n.width.is_none() {
@@ -357,9 +358,9 @@ impl<'a> Lay<'a> {
                 let (first, more) = spread(left);
                 let mut y = a.y + first;
                 // A row that stands has its things in the middle, as it has them lying.
-                let align = if self.turned && i == 0 { Align::Center } else { n.align.unwrap_or_default() };
+                let align = if self.turned.contains(&i) { Align::Center } else { n.align.unwrap_or_default() };
                 for ((k, w), h) in kids.iter().zip(widths).zip(heights) {
-                    let w = if self.turned && i == 0 { self.wide(*k, a.w) } else { w };
+                    let w = if self.turned.contains(&i) { self.wide(*k, a.w) } else { w };
                     self.place(*k, rect(aside(align, a.x, a.w, w), y, w, h));
                     y += h + gap + more;
                 }
@@ -504,5 +505,16 @@ mod tests {
         let started = std::time::Instant::now();
         panel(&tree(deep), &Even, 360.0, 600.0, 16.0);
         assert!(started.elapsed().as_millis() < 200);
+    }
+    #[test]
+    fn on_an_upright_bar_rows_that_are_too_wide_stand() {
+        let t = tree(json!({"type": "row", "gap": 4, "children": [
+            {"type": "row", "gap": 0, "children": [box_of(20.0, 10.0), box_of(30.0, 10.0)]},
+            {"type": "row", "gap": 0, "children": [box_of(10.0, 10.0), box_of(10.0, 10.0)]},
+        ]}));
+        let p = island(&t, &Even, 400.0, 32.0, true);
+        assert_eq!((p.w, p.h), (32.0, 34.0));
+        assert_eq!((of(&p, 2), of(&p, 3)), (rect(6.0, 0.0, 20.0, 10.0), rect(1.0, 10.0, 30.0, 10.0)));
+        assert_eq!((of(&p, 5), of(&p, 6)), (rect(6.0, 24.0, 10.0, 10.0), rect(16.0, 24.0, 10.0, 10.0)));
     }
 }

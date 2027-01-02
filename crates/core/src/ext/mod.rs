@@ -3,6 +3,7 @@
 pub mod manifest;
 pub mod node;
 pub mod page;
+pub mod record;
 pub mod said;
 pub mod url;
 
@@ -12,6 +13,7 @@ use std::sync::{Mutex, OnceLock};
 
 pub use manifest::{Manifest, Wants};
 pub use node::{Kind, Node, Tree};
+pub use record::Record;
 pub use said::Said;
 
 /// The version of the format. Within one number things are only ever added.
@@ -47,7 +49,7 @@ impl std::fmt::Debug for Name {
 }
 
 /// An island of an extension, written `ext:publisher.name/island` in the settings.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Part {
     pub of: Name,
     pub id: Name,
