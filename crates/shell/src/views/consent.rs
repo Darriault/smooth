@@ -1,6 +1,6 @@
 //! Before an extension comes in: who made it, what it will be able to do, and that nobody has looked at it. One that could learn
 //! a lot about somebody is asked about twice.
-use crate::ext::{later, rights, Offer};
+use crate::ext::{rights, Offer};
 use crate::state::*;
 use crate::ui::*;
 use smooth_compose::painter::Shared;
@@ -31,9 +31,9 @@ fn lines(o: &Offer) -> Vec<Line> {
     let m = &o.manifest;
     let all = rights(m);
     if o.sure {
-        let mut v = vec![Line::Text(later("After this, {} can do all of this at any time, without asking again:").replace("{}", &m.name))];
+        let mut v = vec![Line::Text(tr("After this, {} can do all of this at any time, without asking again:").replace("{}", &m.name))];
         v.extend(all.into_iter().filter(|r| r.2).map(|(g, t, bad)| Line::Right(g, t, bad)));
-        v.push(Line::Warning(later("Nobody at Smooth has checked it. What it learns could end up with a stranger. Add it only if you know who made it and trust them.").into()));
+        v.push(Line::Warning(tr("Nobody at Smooth has checked it. What it learns could end up with a stranger. Add it only if you know who made it and trust them.").into()));
         return v;
     }
     let mut v = vec![];
@@ -41,17 +41,17 @@ fn lines(o: &Offer) -> Vec<Line> {
         v.push(Line::Text(m.description.clone()));
     }
     if all.is_empty() {
-        let nothing = if m.main.is_none() { later("It only changes how things look.") } else { later("It asks for nothing: it sees only what you do with it.") };
+        let nothing = if m.main.is_none() { tr("It only changes how things look.") } else { tr("It asks for nothing: it sees only what you do with it.") };
         v.push(Line::Text(nothing.into()));
     } else {
-        v.push(Line::Head(if o.more { later("It will be able to do this from now on") } else { later("It will be able to") }));
+        v.push(Line::Head(tr("It can:")));
         v.extend(all.into_iter().map(|(g, t, bad)| Line::Right(g, t, bad)));
     }
     if o.verified == Some(true) {
-        v.push(Line::Read(later("Verified: we have read the code of this version. That is no promise that it has no mistakes.").into()));
+        v.push(Line::Read(tr("Verified: we have read the code of this version. That is no promise that it has no mistakes.").into()));
         return v;
     }
-    v.push(Line::Warning(later("This extension has not been checked. It cannot open your files or start programs, but it may not work as it should, or do something you do not want.").into()));
+    v.push(Line::Warning(tr("This extension has not been checked. It cannot open your files or start programs, but it may not work as it should, or do something you do not want.").into()));
     v
 }
 /// Each line with its place in a column of this width, and the height of them all.
@@ -103,9 +103,9 @@ pub fn draw(ui: &mut Ui) {
     }
     head.cut_left(14.0);
     let title = match (o.sure, o.more) {
-        (true, _) => later("Are you sure?").to_string(),
-        (_, true) => later("Let {} in again?").replace("{}", &m.name),
-        _ => later("Add {}?").replace("{}", &m.name),
+        (true, _) => tr("Are you sure?").to_string(),
+        (_, true) => tr("Let {} in again?").replace("{}", &m.name),
+        _ => tr("Add {}?").replace("{}", &m.name),
     };
     ui.text(&title, rect(head.x, head.y + 1.0, head.w, 25.0), 19.0, 600, c.text);
     // The id says more than a name that anybody can write there.
@@ -124,9 +124,9 @@ pub fn draw(ui: &mut Ui) {
     // The safe way out is the one that catches the eye when it matters.
     if o.sure {
         last(tr("Cancel"), Kind::Primary, Act::Close);
-        last(later("Add it anyway"), Kind::Quiet, Act::Consent);
+        last(tr("Add it anyway"), Kind::Quiet, Act::Consent);
     } else {
-        last(later("Add"), Kind::Primary, Act::Consent);
+        last(tr("Add"), Kind::Primary, Act::Consent);
         last(tr("Cancel"), Kind::Normal, Act::Close);
     }
 }

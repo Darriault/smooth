@@ -1,7 +1,7 @@
 //! Extensions from the list: looking what there is, fetching one, and keeping those that are there up to date. What is not signed, or
 //! not exactly what was listed, goes nowhere.
 use crate::app::{file, App, Tick};
-use crate::ext::{installed, later, read, Offer};
+use crate::ext::{installed, read, Offer};
 use crate::jobs::Msg;
 use crate::state::*;
 use crate::views::topic;
@@ -111,7 +111,7 @@ fn package(e: &Listed) -> Result<(Box<Manifest>, PathBuf), String> {
     Ok((m.into(), dir))
 }
 fn unpack(b: &[u8], dir: &Path) -> Result<(), String> {
-    let files = index::unpack(b).ok_or(later("The package cannot be read"))?;
+    let files = index::unpack(b).ok_or(tr("What arrived is not what was published"))?;
     let _ = std::fs::remove_dir_all(dir);
     for (name, data) in files {
         let to = dir.join(name.replace('/', "\\"));
@@ -194,7 +194,7 @@ impl App {
         if self.st.exts.shop.looked.is_some_and(|t| t.elapsed() < JUST_NOW) {
             return self.follow();
         }
-        self.say(later("Looking for the extension…"), id);
+        self.say(tr("Looking for extensions…"), id);
         self.look_at_list();
     }
     /// The list is here, so whoever has followed a link can get what they wanted.
@@ -207,9 +207,9 @@ impl App {
         let Some(id) = shop.wanted.take() else { return };
         if let Some(why) = shop.list.blocked(&id) {
             let why = why.to_string();
-            return self.say(later("This extension was switched off for everybody"), &why);
+            return self.say(tr("This extension was switched off for everybody"), &why);
         }
-        let Some(e) = shop.list.get(&id) else { return self.say(later("There is no such extension"), &id) };
+        let Some(e) = shop.list.get(&id) else { return self.say(tr("There is no such extension"), &id) };
         let same = self.st.exts.all.iter().any(|x| x.manifest.id == id && x.record.folder.is_none() && !e.updates(&x.manifest.version, x.record.verified));
         if same {
             // Nothing to do but to show it.
@@ -236,7 +236,7 @@ impl App {
         self.dirty |= topic::VIEW;
         let link = self.link.clone();
         thread("catalogue", move || {
-            let open = |b: Vec<u8>| Index::open(&b, util::signed).map(|i| (i, b)).ok_or(later("The list is not signed by Smooth").to_string());
+            let open = |b: Vec<u8>| Index::open(&b, util::signed).map(|i| (i, b)).ok_or(tr("What arrived is not what was published").to_string());
             link.send(Msg::Shop(Got::List(bring(None, LONGEST).and_then(open))));
         });
     }
@@ -255,7 +255,7 @@ impl App {
                 self.st.exts.shop.looking = false;
                 self.st.exts.shop.trouble = Some(why.clone());
                 if self.st.exts.shop.wanted.take().is_some() {
-                    self.say(later("The list of extensions could not be fetched"), &why);
+                    self.say(tr("The list of extensions could not be fetched"), &why);
                 }
             }
             Got::List(Ok((i, bytes))) => {
@@ -403,7 +403,7 @@ impl App {
         for (n, why) in out {
             let name = self.st.exts.all.iter().find(|e| e.name == n).map_or(String::new(), |e| e.manifest.name.clone());
             self.with_extension(n, crate::ext::Do::Switch);
-            self.say(&later("{} was switched off").replace("{}", &name), &why);
+            self.say(tr("This extension was switched off for everybody"), &format!("{name}: {why}"));
         }
     }
 }

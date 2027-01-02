@@ -43,11 +43,6 @@ const LOG: usize = 200;
 /// A list of windows that comes later than that is not worth waiting for.
 const LATE: u64 = 150;
 
-/// Words that are not final yet, and so not translated either. Before this is released they become `tr`.
-pub fn later(s: &'static str) -> &'static str {
-    s
-}
-
 /// One of its views, as it was shown last.
 pub struct View {
     pub tree: Tree,
@@ -466,10 +461,10 @@ impl App {
             }
         }
         if !e.manifest.wants.within(&e.record.allowed) {
-            return self.troubled(n, later("This version wants more than you have allowed"));
+            return self.troubled(n, tr("This version wants more than you have allowed"));
         }
         if self.ext.calm {
-            return self.troubled(n, later("Left out after Smooth has crashed several times"));
+            return self.troubled(n, tr("Left out after Smooth has crashed several times"));
         }
         if e.manifest.main.is_none() || self.ext.live.contains_key(&n) {
             return;
@@ -477,7 +472,7 @@ impl App {
         let starts = self.ext.starts.entry(n).or_default();
         starts.retain(|t| t.elapsed() < WHILE);
         if starts.len() >= STARTS {
-            return self.troubled(n, later("It has stopped several times in a row"));
+            return self.troubled(n, tr("It has stopped several times in a row"));
         }
         starts.push_back(Instant::now());
         self.ext.turns += 1;
@@ -921,7 +916,7 @@ impl App {
                 self.st.exts.offer = Some(Offer { manifest: m.into(), dir, sure: false, more, verified: None });
                 self.open(What::Consent, None, None);
             }
-            Err(e) => self.say(later("This extension cannot be added"), &e),
+            Err(e) => self.say(tr("This extension cannot be added"), &e),
         }
     }
     /// The user has said yes. For what says much about somebody, that takes two of them.
@@ -937,7 +932,7 @@ impl App {
         if let Some(v) = verified {
             if let Err(why) = self.move_in(&manifest, &dir, v) {
                 self.close(true);
-                return self.say(later("This extension cannot be added"), &why);
+                return self.say(tr("This extension cannot be added"), &why);
             }
             dir = installed(&manifest.id);
         }
@@ -1089,32 +1084,32 @@ pub fn rights(m: &Manifest) -> Vec<(char, String, bool)> {
     let w: &Wants = &m.wants;
     let mut v = vec![];
     if w.windows {
-        v.push((g::APPS, later("See which windows are open and what their titles say").to_string(), true));
+        v.push((g::APPS, tr("See which windows are open and what their titles say").to_string(), true));
     }
     if w.typing {
-        v.push((g::SEARCH, later("Read everything you type into the search of Start").into(), true));
+        v.push((g::SEARCH, tr("Read everything you type into the search of Start").into(), true));
     }
     for k in &w.registry {
-        v.push((g::KEY, later("Read what other programs have stored in {}").replace("{}", k), true));
+        v.push((g::KEY, tr("Read what other programs have stored in {}").replace("{}", k), true));
     }
     if !w.network.is_empty() {
         let all: Vec<String> = w.network.iter().map(|p| p.to_string()).collect();
-        v.push((g::GLOBE, later("Exchange data with {}").replace("{}", &all.join(", ")), w.could_leak()));
+        v.push((g::GLOBE, tr("Exchange data with {}").replace("{}", &all.join(", ")), w.could_leak()));
     }
     if m.settings.iter().any(|s| s.kind == SettingKind::Address) {
-        v.push((g::NETWORK, later("Exchange data with an address you type in yourself").into(), false));
+        v.push((g::NETWORK, tr("Exchange data with an address you type in yourself").into(), false));
     }
     if m.settings.iter().any(|s| s.kind == SettingKind::Secret) {
-        v.push((g::LOCK, later("Use a key you type in, without ever seeing it").into(), false));
+        v.push((g::LOCK, tr("Use a key you type in, without ever seeing it").into(), false));
     }
     if w.media {
-        v.push((g::MUSIC, later("See the song that plays, and control it").into(), false));
+        v.push((g::MUSIC, tr("See the song that plays, and control it").into(), false));
     }
     if w.system {
-        v.push((g::CPU, later("See how busy the computer is").into(), false));
+        v.push((g::CPU, tr("See how busy the computer is").into(), false));
     }
     if !m.replaces.is_empty() {
-        v.push((g::WINDOW, later("Show its own version of: {}").replace("{}", &m.replaces.iter().map(|v| named(v)).collect::<Vec<_>>().join(", ")), false));
+        v.push((g::WINDOW, tr("Show its own version of: {}").replace("{}", &m.replaces.iter().map(|v| named(v)).collect::<Vec<_>>().join(", ")), false));
     }
     v
 }

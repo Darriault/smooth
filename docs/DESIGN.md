@@ -653,7 +653,6 @@ How one is written is in [EXTENSIONS.md](EXTENSIONS.md). What holds on the side 
 - What is blocked in the list is switched off, and stays off without a network. Those from a folder of the user are never touched.
 - `smooth://install/<id>` starts `smooth --link`, which writes the link down and wakes the copy that runs. Nothing in a link is believed but the id, and it only leads to the question whether to add it.
 - `smooth-host.exe` is a file of its own in the release and is fetched for the first extension, because most people need none. The program knows its sum from when it was built (`SMOOTH_HOST_SUM`).
-- `later("…")` marks words that are not final. They become `tr` before they are released.
 
 ## Trying things
 

@@ -2,7 +2,7 @@
 use super::bar::{limit, utc};
 use super::welcome::mark;
 use crate::ask::{Outcome, Who};
-use crate::ext::{later, Do, Ext};
+use crate::ext::{Do, Ext};
 use crate::state::*;
 use crate::ui::*;
 use smooth_core::config::*;
@@ -41,7 +41,7 @@ fn page(p: Page) -> (char, &'static str) {
         Page::Keys => (g::KEYBOARD, tr("Shortcuts")),
         Page::Ai => (g::BOLT, tr("AI limits")),
         Page::Feeds => (g::GLOBE, tr("Weather and accounts")),
-        Page::Extensions => (g::PUZZLE, later("Extensions")),
+        Page::Extensions => (g::PUZZLE, tr("Extensions")),
         Page::Privacy => (g::SHIELD, tr("Privacy")),
         Page::About => (g::INFO, tr("About")),
     }
@@ -620,7 +620,7 @@ fn look(l: &mut List) {
     let cfg = &st.cfg;
     l.section(tr("Glass"));
     if let Some((e, _)) = st.exts.theme() {
-        l.button(&e.manifest.name, later("This extension sets colours and shapes of its own"), later("Show"), Act::Open(What::Settings(Page::Extensions)));
+        l.button(&e.manifest.name, tr("This extension sets colours and shapes of its own"), tr("Open"), Act::Open(What::Settings(Page::Extensions)));
     }
     // What would change nothing is not there, and the reason is.
     let own = st.contrast.is_none();
@@ -1402,7 +1402,7 @@ fn feeds(l: &mut List) {
 
 fn extensions(l: &mut List) {
     let st = l.ui.st;
-    l.section(later("Installed"));
+    l.section(tr("Installed"));
     for e in &st.exts.all {
         extension(l, e);
     }
@@ -1411,16 +1411,16 @@ fn extensions(l: &mut List) {
         l.button(id, why, tr("Remove"), Act::Open(What::Menu(Menu::Forget(Name::new(id)))));
     }
     if st.exts.all.is_empty() && st.exts.broken.is_empty() {
-        l.note(later("Extensions add islands and panels, find things in Start or change how Smooth looks. There are none yet."));
+        l.note(tr("Extensions add islands and panels, find things in Start or change how Smooth looks. There are none yet."));
     }
     let shop = &st.exts.shop;
     if st.exts.all.iter().any(|e| e.record.folder.is_none()) {
-        l.toggle(later("Keep them up to date"), later("Only with versions that were verified and want nothing new"), st.cfg.general.extension_updates, |c| c.general.extension_updates ^= true);
+        l.toggle(tr("Keep them up to date"), tr("Only with versions that were verified and want nothing new"), st.cfg.general.extension_updates, |c| c.general.extension_updates ^= true);
     }
     // While somebody looks for a setting, what could be added would only be in the way.
     if l.find.is_none() {
-        l.section(later("More extensions"));
-        l.button(later("All of them with pictures"), "smoothapp.dev/extensions", tr("Open"), Act::Url(SITE.into()));
+        l.section(tr("More extensions"));
+        l.button(tr("All of them with pictures"), "smoothapp.dev/extensions", tr("Open"), Act::Url(SITE.into()));
         // First those that somebody has read.
         for verified in [true, false] {
             for e in shop.list.extensions.iter().filter(|e| e.verified == verified && !st.exts.all.iter().any(|x| x.manifest.id == e.id)) {
@@ -1429,20 +1429,20 @@ fn extensions(l: &mut List) {
         }
         if let Some(why) = &shop.trouble {
             l.warn = true;
-            l.button(later("The list of extensions could not be fetched"), why, tr("Look again"), Act::LookAtList);
+            l.button(tr("The list of extensions could not be fetched"), why, tr("Look again"), Act::LookAtList);
         } else if shop.looking && shop.list.extensions.is_empty() {
-            l.note(later("Looking what there is…"));
+            l.note(tr("Looking for extensions…"));
         }
     }
-    l.section(later("For authors"));
-    l.button(later("Extension in a folder"), later("It starts again by itself whenever a file in there changes"), tr("Choose"), Act::AddExtension);
+    l.section(tr("For authors"));
+    l.button(tr("Extension in a folder"), tr("It starts again by itself whenever a file in there changes"), tr("Choose"), Act::AddExtension);
 }
 /// One that can be added.
 fn listed(l: &mut List, e: &Listed) {
     let busy = l.ui.st.exts.shop.fetching.is_some_and(|n| n.as_str() == e.id);
-    let label = if busy { later("Adding…") } else { later("Add") };
+    let label = if busy { tr("Adding…") } else { tr("Add") };
     let w = l.ui.p.measure(label, 12.5, 500) + 28.0;
-    let mark = if e.verified { later("Verified") } else { later("Not checked") };
+    let mark = if e.verified { tr("Verified") } else { tr("Not checked") };
     let Some(r) = l.beside(&e.name, &format!("{mark} · {}", e.description), w, 50.0) else { return };
     super::ext::face(l.ui, l.ui.st.exts.shop.face(e).as_deref(), &e.id, &e.name, rect(r.x + ROW_PAD - 3.0, r.cy() - 19.0, 38.0, 38.0));
     let b = rect(r.right() - w - ROW_PAD + 4.0, r.cy() - 15.0, w, 30.0);
@@ -1456,7 +1456,7 @@ fn extension(l: &mut List, e: &Ext) {
     let m = &e.manifest;
     let open = l.ui.st.exts.unfolded == Some(e.name);
     let does = |what| Act::Extension(e.name, what);
-    let out = l.ui.st.exts.blocked(e).map(|why| format!("{} {why}", later("Switched off for everybody:")));
+    let out = l.ui.st.exts.blocked(e).map(|why| format!("{}: {why}", tr("This extension was switched off for everybody")));
     let sub = out.as_ref().or(e.trouble.as_ref().filter(|_| e.record.on)).unwrap_or(&m.description);
     l.warn = out.is_some() || e.record.on && e.trouble.is_some();
     if let Some(r) = l.signed(&m.name, if sub.is_empty() { &m.version } else { sub }, 90.0, e) {
@@ -1467,9 +1467,9 @@ fn extension(l: &mut List, e: &Ext) {
         l.ui.toggle(right, ROW_PAD, ROW_RADIUS, e.record.on, &m.name, does(Do::Switch));
     }
     if let Some(u) = l.ui.st.exts.update_of(e.name) {
-        let what = if u.verified { later("Verified") } else { later("Not checked") };
+        let what = if u.verified { tr("Verified") } else { tr("Not checked") };
         let busy = l.ui.st.exts.shop.fetching == Some(e.name);
-        l.button(&later("Version {} is here").replace("{}", &u.version), what, if busy { later("Updating…") } else { later("Update") }, does(Do::Update));
+        l.button(&tr("Update to {}").replace("{}", &u.version), if busy { tr("Fetching the new version") } else { what }, tr("Update now"), does(Do::Update));
     }
     if !open && l.find.is_none() {
         return;
@@ -1494,7 +1494,7 @@ fn extension(l: &mut List, e: &Ext) {
         match s.kind {
             SettingKind::Switch => l.switch(&s.title, &s.hint, now == "on", set(if now == "on" { "off" } else { "on" })),
             SettingKind::Choice => l.choose(&s.title, &s.hint, &s.options.iter().map(|o| (o.clone(), o == now, set(o))).collect::<Vec<_>>()),
-            SettingKind::Secret if e.record.secrets.contains_key(&s.key) => l.button(&s.title, later("Saved, and only sent to where it belongs"), tr("Forget"), set("")),
+            SettingKind::Secret if e.record.secrets.contains_key(&s.key) => l.button(&s.title, tr("Saved, and only sent to where it belongs"), tr("Forget"), set("")),
             SettingKind::Address if !now.is_empty() && Place::of(now).is_none() => {
                 l.warn = true;
                 l.field(&s.title, tr("Only addresses that start with https:// work"), Field::ExtSetting(e.name, key), "https://…")
@@ -1506,27 +1506,27 @@ fn extension(l: &mut List, e: &Ext) {
         return;
     }
     if !m.wants.within(&e.record.allowed) {
-        l.button(later("It wants more than before"), later("Until you have agreed it does not run"), later("Look at it"), does(Do::Restart));
+        l.button(tr("It wants more than before"), tr("Until you have agreed it does not run"), tr("Look at it"), does(Do::Restart));
     }
     let all: Vec<String> = crate::ext::rights(m).into_iter().map(|r| format!("•  {}", r.1)).collect();
     if !all.is_empty() {
-        l.note(&format!("{}\n{}", later("It can:"), all.join("\n")));
+        l.note(&format!("{}\n{}", tr("It can:"), all.join("\n")));
     }
     if e.record.folder.is_some() {
         if let Some(r) = l.log(e) {
-            l.ui.spot(r, later("Copy everything it has said"), 12.0, does(Do::CopyLog)).tip = Some(later("Copy everything it has said").into());
+            l.ui.spot(r, tr("Copy"), 12.0, does(Do::CopyLog)).tip = Some(tr("Copy").into());
         }
-        l.button(later("Folder of the extension"), &e.dir.to_string_lossy(), tr("Open folder"), does(Do::Folder));
-        l.button(later("Start it again"), "", tr("Restart"), does(Do::Restart));
+        l.button(tr("Extension in a folder"), &e.dir.to_string_lossy(), tr("Open folder"), does(Do::Folder));
+        l.button(tr("Restart"), &m.name, tr("Restart"), does(Do::Restart));
     } else if e.trouble.is_some() {
-        l.button(later("Start it again"), "", tr("Restart"), does(Do::Restart));
+        l.button(tr("Restart"), &m.name, tr("Restart"), does(Do::Restart));
     }
     let mark = if e.record.folder.is_some() {
         ""
     } else if e.record.verified {
-        later("Verified")
+        tr("Verified")
     } else {
-        later("Not checked")
+        tr("Not checked")
     };
     let by = [m.author.as_str(), &m.version, &m.licence, mark].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
     l.button(tr("Remove"), &by, tr("Remove"), Act::Open(What::Menu(Menu::Forget(e.name))));
@@ -1552,9 +1552,7 @@ fn privacy(l: &mut List) {
     l.section(tr("What goes online"));
     l.note(tr("GitHub is asked for new versions, unless you switch that off. The rest only if you switch it on: weather (Open-Meteo), calendars at the addresses you add, public contributions from GitHub. Web searches open in your browser."));
     l.note(tr("Lyrics come from lrclib.net, also only if you switch them on. It is told the title and the artist of each song, once."));
-    l.note(later(
-        "Extensions come from GitHub. Once you have one, the list is asked for newer versions four times a day. What an extension itself may reach on the internet is shown before you add it.",
-    ));
+    l.note(tr("Extensions come from GitHub. Once you have one, the list is asked for newer versions four times a day. What an extension itself may reach on the internet is shown before you add it."));
     l.button(tr("Your data"), "", tr("Open folder"), Act::Url(smooth_platform::util::data_dir().to_string_lossy().into_owned()));
     l.button(tr("Settings in a file"), tr("For another PC or to be safe. The addresses of your calendars are in it too"), tr("Save…"), Act::KeepSettings);
     l.button(tr("Settings from a file"), tr("Takes the place of what is set now"), tr("Load…"), Act::LoadSettings);
