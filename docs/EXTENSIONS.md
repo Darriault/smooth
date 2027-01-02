@@ -195,6 +195,20 @@ accent = "#34548a"
 
 What you leave out stays as the user has it. Colours that could not be read on the glass are made lighter or darker. One theme is on at a time.
 
+## Sending it in
+
+Your extension gets onto [smoothapp.dev/extensions](https://smoothapp.dev/extensions), and from there into Smooth, like this:
+
+1. Put it into a public repository on GitHub, alone or in a folder, with a licence of open source. The publisher in the `id` has to be the name of your account: `ada.tea` for `github.com/ada`.
+2. [Open an issue with the link](https://github.com/fursonek/smooth-extensions/issues/new?template=extension.yml). A robot answers within a few minutes. It tells you what has to change, and looks again when you write `/check`.
+3. Once everything passes, it is in the list, marked as **not checked**. Then somebody reads the code, and this version becomes **Verified**.
+
+For a new version, write a higher `version` into `extension.toml` and push. It is found within a few hours. Those who have a verified version stay with it until the new one was read too.
+
+A link to `smooth://install/ada.tea` opens Smooth and asks whether to add it.
+
+What is looked at, and what would keep an extension out, is written in [smooth-extensions](https://github.com/fursonek/smooth-extensions#what-is-looked-at).
+
 ## What does not work
 
 - No packages from npm that need Node or a browser. A file of plain JavaScript in the folder can be imported by its name: `import { x } from "./x.js"`.
