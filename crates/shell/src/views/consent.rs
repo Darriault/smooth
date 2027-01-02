@@ -11,6 +11,8 @@ const W: f32 = 460.0;
 const PAD: f32 = 22.0;
 const HEAD: f32 = 46.0;
 const FOOT: f32 = 38.0;
+/// The picture above everything, if it has one.
+const BANNER: f32 = 156.0;
 /// What an extension can do scrolls when there is more of it.
 const MOST: f32 = 380.0;
 
@@ -37,7 +39,8 @@ fn lines(o: &Offer) -> Vec<Line> {
         v.push(Line::Text(m.description.clone()));
     }
     if all.is_empty() {
-        v.push(Line::Text(later("It only changes how things look and asks for nothing else.").into()));
+        let nothing = if m.main.is_none() { later("It only changes how things look.") } else { later("It asks for nothing: it sees only what you do with it.") };
+        v.push(Line::Text(nothing.into()));
     } else {
         v.push(Line::Head(if o.more { later("It will be able to do this from now on") } else { later("It will be able to") }));
         v.extend(all.into_iter().map(|(g, t, bad)| Line::Right(g, t, bad)));
@@ -67,7 +70,12 @@ fn places(sh: &Shared, o: &Offer, w: f32) -> (Vec<(Line, Rect)>, f32) {
 
 pub fn size(st: &State, sh: &Shared, ctx: Ctx) -> (f32, f32) {
     let h = st.exts.offer.as_ref().map_or(0.0, |o| places(sh, o, W - 2.0 * PAD).1);
-    (W, (PAD + HEAD + 16.0 + h.min(MOST) + 20.0 + FOOT + PAD - 2.0).min(ctx.h - 24.0))
+    (W, (PAD + banner(st) + HEAD + 16.0 + h.min(MOST) + 20.0 + FOOT + PAD - 2.0).min(ctx.h - 24.0))
+}
+
+/// How much room that takes. The second question has none: there it is about something else.
+fn banner(st: &State) -> f32 {
+    st.exts.offer.as_ref().filter(|o| !o.sure && o.manifest.banner.is_some()).map_or(0.0, |_| BANNER + 16.0)
 }
 
 pub fn draw(ui: &mut Ui) {
@@ -75,10 +83,18 @@ pub fn draw(ui: &mut Ui) {
     let Some(o) = &st.exts.offer else { return };
     let m = &o.manifest;
     let mut a = ui.p.area().inset(PAD, PAD);
+    if banner(st) > 0.0 {
+        super::ext::banner(ui, &o.dir, m, a.cut_top(BANNER));
+        a.cut_top(16.0);
+    }
     let mut head = a.cut_top(HEAD);
     let sign = head.cut_left(46.0).center(44.0, 44.0);
-    ui.p.fill(sign, 14.0, if o.sure { c.warn.alpha(0.2) } else { c.accent.alpha(0.2) });
-    ui.p.icon(if o.sure { g::WARN } else { g::PUZZLE }, sign, 21.0, if o.sure { c.warn } else { c.accent });
+    if o.sure {
+        ui.p.fill(sign, 14.0, c.warn.alpha(0.2));
+        ui.p.icon(g::WARN, sign, 21.0, c.warn);
+    } else {
+        super::ext::sign(ui, &o.dir, m, sign);
+    }
     head.cut_left(14.0);
     let title = match (o.sure, o.more) {
         (true, _) => later("Are you sure?").to_string(),

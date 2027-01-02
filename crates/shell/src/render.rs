@@ -70,9 +70,12 @@ pub fn run(args: &[String]) -> Result<()> {
         let name = args.first().map_or("bar", |s| s.as_str());
         if let Some(dir) = name.strip_prefix("ext:") {
             let set: Vec<(&str, &str)> = args.iter().filter_map(|a| a.strip_prefix("with=")?.split_once('=')).collect();
-            if let Err(e) = crate::ext::rehearse(&mut st, std::path::Path::new(dir), &set, val("sample").map(std::path::Path::new), val("typed")) {
-                eprintln!("{e}");
-                std::process::exit(1);
+            // Of several the last one is looked at.
+            for dir in dir.split(';') {
+                if let Err(e) = crate::ext::rehearse(&mut st, std::path::Path::new(dir), &set, val("sample").map(std::path::Path::new), val("typed")) {
+                    eprintln!("{dir}: {e}");
+                    std::process::exit(1);
+                }
             }
         }
         st.colour(st.pal.dark, st.accent);
@@ -171,7 +174,7 @@ fn of_extension(st: &mut State, view: Option<&str>, typed: Option<&str>) -> Opti
             What::Start
         }
         "consent" | "sure" => {
-            st.exts.offer = Some(crate::ext::Offer { manifest: m, dir: Default::default(), sure: view == Some("sure"), more: false });
+            st.exts.offer = Some(crate::ext::Offer { manifest: m, dir: e.dir.clone(), sure: view == Some("sure"), more: false });
             What::Consent
         }
         "settings" => {

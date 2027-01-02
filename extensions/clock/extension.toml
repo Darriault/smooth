@@ -6,6 +6,8 @@ description = "A clock with hands on the bar, and a large one with a second hand
 author = "Smooth"
 licence = "MIT"
 source = "https://github.com/fursonek/smooth"
+icon = "icon.png"
+banner = "banner.jpg"
 main = "main.js"
 
 [[island]]

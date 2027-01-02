@@ -5,11 +5,13 @@ use crate::state::*;
 use crate::ui::{g, letter, Kind as Button, Role, Ui, *};
 use smooth_compose::painter::Shared;
 use smooth_compose::{Align, TextStyle};
+use smooth_core::color::{rgb, Color};
 use smooth_core::config::Island;
 use smooth_core::ext::node::{self, Look, Stroke};
 use smooth_core::ext::page::{self, Measure, Page as Laid};
-use smooth_core::ext::{manifest, Kind, Node, Part, Tree};
+use smooth_core::ext::{manifest, Kind, Manifest, Node, Part, Tree};
 use smooth_core::{rect, Rect};
+use std::path::Path;
 use std::rc::Rc;
 
 const PAD: f32 = 16.0;
@@ -19,6 +21,7 @@ const ENDS: f32 = 13.0;
 const LONGEST: f32 = 420.0;
 /// Pictures in the folder of an extension, among all pictures.
 pub const PICTURE: &str = "ext:";
+pub const BANNER: &str = "ext-banner:";
 
 struct Letters<'a>(&'a Shared);
 impl Measure for Letters<'_> {
@@ -286,7 +289,7 @@ fn piece(x: &mut Piece, i: usize, r: Rect) {
             }
         }
         Kind::Chart => ui.p.chart(r.inset(0.0, 2.0), &scaled(&n.values), 1.8, ink(c.accent), true),
-        Kind::Image => match picture(e, &n.src).map(|k| st.icon(&k)) {
+        Kind::Image => match picture(&e.dir, &n.src, PICTURE).map(|k| st.icon(&k)) {
             Some(Some(b)) => ui.p.image(&b, r, round.min(r.w / 2.0).min(r.h / 2.0), 1.0),
             Some(None) => ui.p.fill(r, round, c.track),
             None => ui.p.icon('\u{E8B9}', r, (r.h * 0.5).min(24.0), c.faint),
@@ -392,10 +395,30 @@ fn scaled(v: &[f32]) -> Vec<f32> {
     v.iter().map(|v| (v - low) / (high - low)).collect()
 }
 /// The key of a picture that lies in the folder of the extension.
-fn picture(e: &Ext, src: &str) -> Option<String> {
-    let kind = src.rsplit_once('.')?.1.to_ascii_lowercase();
-    let fine = manifest::is_file(src) && ["png", "jpg", "jpeg", "webp", "bmp", "ico"].contains(&kind.as_str());
-    fine.then(|| format!("{PICTURE}{}", e.dir.join(src.replace('/', "\\")).display()))
+fn picture(dir: &Path, src: &str, kind: &str) -> Option<String> {
+    manifest::is_picture(src).then(|| format!("{kind}{}", dir.join(src.replace('/', "\\")).display()))
+}
+/// By what people know it again: its icon, or else the first letter of its name on a colour that it always has.
+pub fn sign(ui: &Ui, dir: &Path, m: &Manifest, r: Rect) {
+    let round = r.h * 0.24;
+    if let Some(Some(b)) = m.icon.as_deref().and_then(|f| picture(dir, f, PICTURE)).map(|k| ui.st.icon(&k)) {
+        return ui.p.image(&b, r, round, 1.0);
+    }
+    const COLOURS: [u32; 8] = [0x4f7cff, 0x8b5cf6, 0xd9469c, 0xe0533d, 0xc97a10, 0x2f9e5b, 0x128c9c, 0x64748b];
+    let sum = m.id.bytes().fold(0usize, |s, b| s.wrapping_mul(31).wrapping_add(b as usize));
+    let c = rgb(COLOURS[sum % COLOURS.len()]);
+    ui.p.fill_gradient(r, round, &[(0.0, c.mix(Color::WHITE, 0.16)), (1.0, c)], false);
+    let first = m.name.chars().next().unwrap_or('?').to_uppercase().collect::<String>();
+    ui.center(&first, r, r.h * 0.5, 600, Color::WHITE);
+}
+/// The wide picture, if it has one and that is there by now. What is too much above and below is left out.
+pub fn banner(ui: &Ui, dir: &Path, m: &Manifest, r: Rect) {
+    if let Some(k) = m.banner.as_deref().and_then(|f| picture(dir, f, BANNER)) {
+        match ui.st.icon(&k) {
+            Some(b) => ui.p.image(&b, r, 14.0, 1.0),
+            None => ui.p.fill(r, 14.0, ui.c.card),
+        }
+    }
 }
 
 /// Drawn by hand, so nobody turns it around where one reads from right to left.

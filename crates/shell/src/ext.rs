@@ -291,6 +291,16 @@ pub struct Keeper {
     font: Option<String>,
 }
 
+/// A mistake in one line, with its place.
+fn brief(why: &str) -> String {
+    let mut l = why.lines().map(str::trim);
+    let what = l.next().unwrap_or_default();
+    match l.find(|l| l.starts_with("at ")) {
+        // Inside of a function it is `at name (file:line:column)`.
+        Some(at) => format!("{what} ({})", at.rsplit_once('(').map_or(&at[3..], |a| a.1).trim_end_matches(')')),
+        None => what.into(),
+    }
+}
 fn installed(id: &str) -> PathBuf {
     file("extensions").join(id)
 }
@@ -427,7 +437,7 @@ impl App {
     fn troubled(&mut self, n: Name, why: &str) {
         if let Some(e) = self.st.exts.get_mut(n) {
             e.note(Level::Error, why);
-            e.trouble = Some(why.lines().next().unwrap_or(why).into());
+            e.trouble = Some(brief(why));
         }
         self.dirty |= topic::EXT | topic::VIEW;
     }
@@ -519,7 +529,7 @@ impl App {
         }
         let (on, themed) = (e.record.on, e.manifest.theme.is_some());
         // Its pictures may be others too.
-        self.st.icons.borrow_mut().retain(|k, _| !k.starts_with(crate::views::ext::PICTURE));
+        self.st.icons.borrow_mut().retain(|k, _| !k.starts_with(crate::views::ext::PICTURE) && !k.starts_with(crate::views::ext::BANNER));
         if on {
             self.start_anew(n);
         }
@@ -1027,6 +1037,16 @@ fn sends(link: Link, n: Name, turn: u64) -> impl Fn(Event) + Send + Sync + 'stat
     move |e| link.lock().unwrap_or_else(|e| e.into_inner()).send(Msg::Extension(n, turn, e))
 }
 
+/// What people call a view that can be replaced.
+fn named(view: &str) -> &'static str {
+    match view {
+        "switcher" => "Alt+Tab",
+        "home" => tr("Home"),
+        "player" => tr("Music"),
+        "calendar" => tr("Calendar"),
+        _ => tr("Weather"),
+    }
+}
 /// What an extension can do, in words, the worst first. The second of each says whether it is one to think about.
 pub fn rights(m: &Manifest) -> Vec<(char, String, bool)> {
     use crate::ui::g;
@@ -1058,7 +1078,7 @@ pub fn rights(m: &Manifest) -> Vec<(char, String, bool)> {
         v.push((g::CPU, later("See how busy the computer is").into(), false));
     }
     if !m.replaces.is_empty() {
-        v.push((g::WINDOW, later("Show its own version of: {}").replace("{}", &m.replaces.join(", ")), false));
+        v.push((g::WINDOW, later("Show its own version of: {}").replace("{}", &m.replaces.iter().map(|v| named(v)).collect::<Vec<_>>().join(", ")), false));
     }
     v
 }
@@ -1140,7 +1160,7 @@ pub fn rehearse(st: &mut State, dir: &Path, set: &[(&str, &str)], sample: Option
             }
             Event::Said(Ok(Said::Failed { text }) | Err(text)) => {
                 eprintln!("error: {text}");
-                e.trouble = Some(text.lines().next().unwrap_or_default().into());
+                e.trouble = Some(brief(&text));
             }
             Event::Said(Ok(Said::Ask { id, want })) => {
                 open += 1;
@@ -1336,6 +1356,11 @@ mod tests {
             n += 1;
         }
         assert!(n >= 6);
+    }
+    #[test]
+    fn a_mistake_says_where_it_is() {
+        assert_eq!(brief("TypeError: not a function\n    at draw (main.js:3:5)\n    at show (main.js:9:1)"), "TypeError: not a function (main.js:3:5)");
+        assert_eq!(brief("it does not listen"), "it does not listen");
     }
     #[test]
     fn its_scripts_are_found_by_their_names() {

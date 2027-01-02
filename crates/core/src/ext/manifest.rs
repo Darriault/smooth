@@ -22,6 +22,12 @@ pub fn is_file(s: &str) -> bool {
     s.len() <= 200 && s.split('/').all(part)
 }
 
+/// A picture in the folder that Smooth can show.
+pub fn is_picture(s: &str) -> bool {
+    let kind = s.rsplit_once('.').map(|(_, k)| k.to_ascii_lowercase());
+    is_file(s) && kind.is_some_and(|k| ["png", "jpg", "jpeg", "webp", "bmp", "ico"].contains(&k.as_str()))
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Manifest {
     pub id: String,
@@ -32,6 +38,9 @@ pub struct Manifest {
     pub licence: String,
     /// Where the source is.
     pub source: String,
+    /// A square picture by which people know it again, and a wide one that shows what it does.
+    pub icon: Option<String>,
+    pub banner: Option<String>,
     /// The script; a theme has none.
     pub main: Option<String>,
     pub islands: Vec<Island>,
@@ -255,6 +264,8 @@ struct Raw {
     licence: String,
     #[serde(default)]
     source: String,
+    icon: Option<String>,
+    banner: Option<String>,
     main: Option<String>,
     #[serde(default, rename = "island")]
     islands: Vec<RawIsland>,
@@ -287,6 +298,9 @@ impl Manifest {
         wrong(crate::release::Version::parse(&r.version).is_some(), format!("version = \"{}\" has to look like \"1.0.0\"", r.version))?;
         if let Some(m) = &r.main {
             wrong(is_file(m) && m.ends_with(".js"), format!("main = \"{m}\" has to be a .js file in the folder"))?;
+        }
+        for (what, file) in [("icon", &r.icon), ("banner", &r.banner)] {
+            wrong(file.as_deref().is_none_or(is_picture), format!("{what} = \"{}\" has to be a picture in the folder, like \"{what}.png\"", file.as_deref().unwrap_or_default()))?;
         }
         wrong(r.main.is_some() || r.theme.is_some(), "there is neither main nor [theme]".into())?;
         let does = !r.islands.is_empty() || !r.replaces.is_empty() || r.search.is_some();
@@ -340,6 +354,8 @@ impl Manifest {
             author: tame(r.author.trim(), 60),
             licence: tame(r.licence.trim(), 60),
             source: r.source,
+            icon: r.icon,
+            banner: r.banner,
             main: r.main,
             islands: r.islands.into_iter().map(|i| Island { name: i.name.map_or_else(|| tame(r.name.trim(), 40), |n| tame(&n, 40)), id: i.id, panel: i.panel }).collect(),
             replaces: r.replaces.into_iter().map(|v| v.view).collect(),
@@ -410,6 +426,8 @@ network = ["api.github.com"]
             (&format!("{island}[permissions]\nregistry = [\"Software\"]\n"), "not a key"),
             (&format!("{island}[[setting]]\nkey = \"k\"\ntitle = \"K\"\ntype = \"secret\"\nto = [\"a.com\"]\n"), "not among the permissions"),
             ("[theme.dark]\naccent = \"red\"\n", "not a colour"),
+            ("icon = \"../icon.png\"\n[theme]\n", "picture in the folder"),
+            ("banner = \"banner.svg\"\n[theme]\n", "picture in the folder"),
         ] {
             let e = read(rest).unwrap_err();
             assert!(e.contains(says), "{rest:?} says {e:?}");

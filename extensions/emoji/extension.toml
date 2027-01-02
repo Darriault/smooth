@@ -6,6 +6,8 @@ description = "Type a colon and a word into the search of Start, like :rocket, a
 author = "Smooth"
 licence = "MIT"
 source = "https://github.com/fursonek/smooth"
+icon = "icon.png"
+banner = "banner.jpg"
 main = "main.js"
 
 [search]

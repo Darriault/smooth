@@ -2,10 +2,12 @@ id = "smooth.amber"
 name = "Amber"
 version = "1.0.0"
 api = 1
-description = "An old terminal: amber letters on dark glass, square corners and a typeface of one width."
+description = "Like an old terminal: amber letters on dark glass and square corners."
 author = "Smooth"
 licence = "MIT"
 source = "https://github.com/fursonek/smooth"
+icon = "icon.png"
+banner = "banner.jpg"
 
 [theme]
 corners = 15

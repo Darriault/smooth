@@ -150,7 +150,7 @@ fn theirs(st: &State) -> Vec<Hit> {
             };
             let icon = match h.icon {
                 Some(i) => IconRef::Glyph(i.0),
-                None if h.mark.is_empty() => IconRef::Glyph(g::PUZZLE),
+                None if h.mark.is_empty() => IconRef::Extension(e.name),
                 None => IconRef::Mark(h.mark.clone()),
             };
             v.push(Hit { verb: h.action.clone(), ..hit(&h.title, &h.sub, icon, Name::new(&e.manifest.name).as_str(), act, first - i as i32) });

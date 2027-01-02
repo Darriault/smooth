@@ -2,10 +2,12 @@ id = "smooth.sensors"
 name = "HWiNFO sensors"
 version = "1.0.0"
 api = 1
-description = "Temperatures, fans and whatever else HWiNFO measures. Turn on \"Reporting to Gadget\" in its sensor settings for everything you want to see here."
+description = "Temperatures, fans and whatever else HWiNFO measures. Turn on \"Reporting to Gadget\" there for what you want to see."
 author = "Smooth"
 licence = "MIT"
 source = "https://github.com/fursonek/smooth"
+icon = "icon.png"
+banner = "banner.jpg"
 main = "main.js"
 
 [[island]]

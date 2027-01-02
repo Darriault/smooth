@@ -2,10 +2,12 @@ id = "smooth.builds"
 name = "GitHub builds"
 version = "1.0.0"
 api = 1
-description = "Shows on the bar how the last builds of a repository went, and lists them in a panel."
+description = "How the last builds of a repository went, on the bar and in a panel."
 author = "Smooth"
 licence = "MIT"
 source = "https://github.com/fursonek/smooth"
+icon = "icon.png"
+banner = "banner.jpg"
 main = "main.js"
 
 [[island]]

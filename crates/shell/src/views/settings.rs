@@ -172,6 +172,15 @@ impl List<'_, '_, '_> {
         self.card(title, sub, ctl).map(|r| r.inset(ROW_PAD, 0.0))
     }
     fn card(&mut self, title: &str, sub: &str, ctl: f32) -> Option<Rect> {
+        self.beside(title, sub, ctl, 0.0)
+    }
+    /// The same with the icon of an extension in front.
+    fn signed(&mut self, title: &str, sub: &str, ctl: f32, e: &Ext) -> Option<Rect> {
+        let r = self.beside(title, sub, ctl, 50.0)?;
+        super::ext::sign(self.ui, &e.dir, &e.manifest, rect(r.x + ROW_PAD - 3.0, r.cy() - 19.0, 38.0, 38.0));
+        Some(r)
+    }
+    fn beside(&mut self, title: &str, sub: &str, ctl: f32, before: f32) -> Option<Rect> {
         let warn = std::mem::take(&mut self.warn);
         if !self.wanted(title, sub) {
             return None;
@@ -184,7 +193,8 @@ impl List<'_, '_, '_> {
         }
         let c = self.ui.c;
         self.ui.plate(r, ROW_RADIUS, c.card);
-        let q = r.inset(ROW_PAD, 0.0);
+        let mut q = r.inset(ROW_PAD, 0.0);
+        q.cut_left(before);
         let w = q.w - ctl - 14.0;
         if sub.is_empty() {
             self.ui.text(title, rect(q.x, q.y, w, q.h), 13.5, 400, c.text);
@@ -1412,7 +1422,7 @@ fn extension(l: &mut List, e: &Ext) {
     let does = |what| Act::Extension(e.name, what);
     let sub = e.trouble.as_ref().filter(|_| e.record.on).unwrap_or(&m.description);
     l.warn = e.record.on && e.trouble.is_some();
-    if let Some(r) = l.card(&m.name, if sub.is_empty() { &m.version } else { sub }, 90.0) {
+    if let Some(r) = l.signed(&m.name, if sub.is_empty() { &m.version } else { sub }, 90.0, e) {
         // The switch is on its own, so that a click beside it only unfolds.
         let (left, right) = (rect(r.x, r.y, r.w - 74.0, r.h), rect(r.right() - 74.0, r.y, 74.0, r.h));
         l.ui.spot(left, &m.name, ROW_RADIUS, does(Do::Unfold)).detail = sub.clone();
@@ -1421,6 +1431,17 @@ fn extension(l: &mut List, e: &Ext) {
     }
     if !open && l.find.is_none() {
         return;
+    }
+    if m.banner.is_some() && l.find.is_none() {
+        let r = l.a.cut_top(156.0).inset(0.0, 3.0);
+        if !l.dry {
+            super::ext::banner(l.ui, &e.dir, m, r);
+        }
+    }
+    // Above there is only room for its beginning, or for what went wrong.
+    let cut = e.trouble.is_some() || l.ui.p.measure(&m.description, 12.0, 400) > l.a.w - 2.0 * ROW_PAD - 154.0;
+    if cut && !m.description.is_empty() && l.find.is_none() {
+        l.note(&m.description);
     }
     for s in &m.settings {
         let (key, now) = (Name::new(&s.key), e.record.value(s));

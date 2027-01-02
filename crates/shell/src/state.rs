@@ -447,6 +447,8 @@ pub enum IconRef {
     File(String),
     /// An emoji or a few letters.
     Mark(String),
+    /// That of an extension.
+    Extension(Name),
 }
 
 #[derive(Clone)]

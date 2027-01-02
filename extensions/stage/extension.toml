@@ -6,6 +6,8 @@ description = "Another Alt+Tab: all windows in a list, and a large picture of th
 author = "Smooth"
 licence = "MIT"
 source = "https://github.com/fursonek/smooth"
+icon = "icon.png"
+banner = "banner.jpg"
 main = "main.js"
 
 [[replace]]
