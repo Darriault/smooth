@@ -12,7 +12,7 @@ every(2000, async () => {
   for (let i = 0; i < MOST; i += 8) {
     const some = await Promise.all(Array.from({ length: 8 }, (_, k) => Promise.all(["Sensor", "Label", "Value"].map((n) => registry(KEY, n + (i + k))))));
     const there = some.filter(([, label]) => label !== null);
-    all.push(...there.map(([sensor, label, value]) => ({ sensor: sensor ?? "", label, value: (value ?? "").trim() })));
+    all.push(...there.map(([sensor, label, value]) => ({ sensor: String(sensor ?? ""), label: String(label), value: String(value ?? "").trim() })));
     if (there.length < some.length) break;
   }
   values = all;

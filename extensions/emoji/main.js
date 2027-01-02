@@ -30,11 +30,11 @@ search((text) => {
     return sum + (words[0].startsWith(typed[0]) ? 1 : 0) + Math.min(often[emoji] ?? 0, 9) * 2 - name.length / 1000;
   };
   return all
-    .map((e) => [score(e), e])
-    .filter(([s]) => s > 0)
-    .sort((a, b) => b[0] - a[0])
+    .map((e) => ({ ...e, score: score(e) }))
+    .filter((e) => e.score > 0)
+    .sort((a, b) => b.score - a.score)
     .slice(0, 8)
-    .map(([, { emoji, name }]) => ({
+    .map(({ emoji, name }) => ({
       title: name[0].toUpperCase() + name.slice(1),
       mark: emoji,
       action: "Copy",

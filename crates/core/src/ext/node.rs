@@ -504,6 +504,14 @@ mod tests {
         assert!(t.listens(3) && !t.listens(4));
     }
     #[test]
+    fn the_types_for_authors_know_every_icon() {
+        let types = include_str!("../../../../extensions/smooth.d.ts");
+        let list = types.split_once("type GlyphName =").unwrap().1.split_once(';').unwrap().0;
+        let names: Vec<&str> = list.split('"').skip(1).step_by(2).collect();
+        assert_eq!(names, GLYPHS.map(|g| g.0));
+        assert!(GLYPHS.is_sorted_by_key(|g| g.0), "they are looked up by halves");
+    }
+    #[test]
     fn mistakes_are_named() {
         for (v, says) in [
             (json!({"type": "text", "color": "redish"}), "redish"),
