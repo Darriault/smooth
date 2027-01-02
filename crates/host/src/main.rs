@@ -37,6 +37,8 @@ fn join(base: &str, name: &str) -> Option<String> {
     Some(at.join("/"))
 }
 
+type Lost = (Persistent<Value<'static>>, String);
+
 struct Found(Files);
 impl Resolver for Found {
     fn resolve<'js>(&mut self, _: &Ctx<'js>, base: &str, name: &str, _: Option<ImportAttributes<'js>>) -> rquickjs::Result<String> {
@@ -84,7 +86,7 @@ fn main() {
     let l = limit.clone();
     rt.set_interrupt_handler(Some(Box::new(move || l.over())));
     // What went wrong in a promise that nobody has looked after by the end of the turn.
-    let lost: Rc<RefCell<Vec<(Persistent<Value<'static>>, String)>>> = Default::default();
+    let lost: Rc<RefCell<Vec<Lost>>> = Default::default();
     let l = lost.clone();
     rt.set_host_promise_rejection_tracker(Some(Box::new(move |c, promise, reason, handled| {
         let promise = Persistent::save(&c, promise);

@@ -12,3 +12,4 @@ rquickjs = { version = "0.12", default-features = false, features = ["std", "loa
 
 [dev-dependencies]
 serde_json.workspace = true
+smooth-platform.workspace = true
